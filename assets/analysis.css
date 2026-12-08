@@ -1,0 +1,502 @@
+/* Dedicated deep-analysis workspace; intentionally distinct from the home dashboard. */
+.analysis-page {
+  background-color: #070d17;
+  background-image:
+    radial-gradient(ellipse at 50% -15%, rgba(20, 104, 145, .20), transparent 48%),
+    linear-gradient(90deg, rgba(76,201,240,.035) 1px, transparent 1px),
+    linear-gradient(rgba(76,201,240,.035) 1px, transparent 1px);
+  background-size: auto, 32px 32px, 32px 32px;
+}
+.analysis-page .topbar { border-bottom-color: rgba(76,201,240,.35); }
+.analysis-page .topbar-link.active {
+  color: #071522;
+  background: var(--signal);
+  border-color: var(--signal);
+}
+.analysis-shell { max-width: 1240px; }
+.analysis-console-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 22px 0 0;
+  padding: 11px 15px;
+  border: 1px solid rgba(76,201,240,.38);
+  border-left: 3px solid var(--signal);
+  border-radius: 5px;
+  background: linear-gradient(90deg, rgba(76,201,240,.12), rgba(16,24,38,.72));
+  color: var(--muted);
+  font: 11px var(--mono);
+  letter-spacing: .04em;
+}
+.analysis-console-banner .console-index { color: var(--signal); }
+.analysis-console-banner strong { color: var(--text); font-weight: 600; }
+.analysis-console-banner > span:last-child { margin-left: auto; }
+.analysis-page .hero {
+  padding-top: 48px;
+  border-bottom: 1px solid var(--line);
+}
+.analysis-page .hero h1 { max-width: 19em; }
+.analysis-page .hero h1 span { color: var(--signal); }
+.analysis-page .search-panel {
+  border-color: rgba(76,201,240,.45);
+  box-shadow: 0 0 0 1px rgba(76,201,240,.08), 0 16px 50px rgba(0,0,0,.22);
+}
+.analysis-page .scope-directory,
+.analysis-page .dns-workbench,
+.analysis-page .results,
+.analysis-page .history-panel {
+  position: relative;
+}
+.analysis-page .scope-directory,
+.analysis-page .dns-workbench {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(13,21,34,.88);
+}
+.analysis-page .dns-workbench { border-color: rgba(76,201,240,.3); }
+.analysis-page .dashboard[aria-label="Local dashboard statistics"],
+.analysis-page .live-panel { display: none !important; }
+.analysis-page .results { scroll-margin-top: 90px; }
+.analysis-page .results-heading {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line-2);
+}
+.analysis-page .history-panel {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(13,21,34,.72);
+}
+@media (max-width: 700px) {
+  .analysis-console-banner { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .analysis-console-banner > span:last-child { margin-left: 0; }
+  .analysis-page .scope-directory, .analysis-page .dns-workbench, .analysis-page .history-panel { padding: 14px; }
+}
+
+
+/* Deep-analysis report layout: readable cards, consistent spacing and safe wrapping. */
+.analysis-page .results {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.analysis-page .results > * { min-width: 0; }
+.analysis-page .results-heading { align-items: center; flex-wrap: wrap; gap: 12px 20px; }
+.analysis-page #result-title { overflow-wrap: anywhere; }
+.analysis-page .risk-panel,
+.analysis-page .summary-grid,
+.analysis-page .enrichment-panel,
+.analysis-page .geo-panel,
+.analysis-page .source-list,
+.analysis-page .dns-report { min-width: 0; }
+.analysis-page .dns-report { display: grid; gap: 16px; }
+.analysis-page .dns-result-section {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #263d59;
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(17,31,49,.98), rgba(10,22,37,.98));
+  box-shadow: 0 10px 26px rgba(0,0,0,.12);
+}
+.analysis-page .dns-result-section > h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #263d59;
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.analysis-page .dns-result-section h4 { margin: 18px 0 9px; color: #c8d9eb; font-size: 12px; letter-spacing: .04em; }
+.analysis-page .dns-result-section p { line-height: 1.65; overflow-wrap: anywhere; }
+.analysis-page .dns-table {
+  display: table;
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font: 12px/1.55 var(--mono);
+}
+.analysis-page .dns-table th,
+.analysis-page .dns-table td {
+  min-width: 0;
+  max-width: none;
+  padding: 10px 11px;
+  border-bottom: 1px solid rgba(67,94,124,.42);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+}
+.analysis-page .dns-table th { background: rgba(25,43,64,.72); color: #a9bfd5; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; }
+.analysis-page .dns-table tr:last-child td { border-bottom: 0; }
+.analysis-page .dns-result-section > .dns-table,
+.analysis-page .dns-result-section > .dns-result-section { margin-top: 10px; }
+.analysis-page .dns-json { max-width: 100%; max-height: 300px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+.analysis-page .dns-raw-details { margin-top: 14px; padding-top: 12px; border-top: 1px solid #263d59; }
+.analysis-page .dns-raw-details summary { color: #9eb6ce; cursor: pointer; font-size: 12px; }
+.analysis-page .inspection-area-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 14px; }
+.analysis-page .inspection-area-card {
+  min-width: 0; padding: 16px; border: 1px solid #2a405a; border-radius: 11px;
+  background: linear-gradient(145deg,#0d1b2c,#0a1625);
+}
+.analysis-page .inspection-area-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.analysis-page .inspection-area-identity { min-width: 0; }
+.analysis-page .inspection-area-number { color: var(--signal); font: 10px var(--mono); letter-spacing: .08em; }
+.analysis-page .inspection-area-identity h4 { margin: 5px 0 0; color: #e7f2ff; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.analysis-page .inspection-area-risk { flex: 0 0 auto; padding: 5px 8px; border: 1px solid #40546b; border-radius: 6px; color: #b8c8d9; background: rgba(90,110,130,.12); font: 10px var(--mono); text-transform: uppercase; }
+.analysis-page .inspection-area-risk[data-risk*="critical"],
+.analysis-page .inspection-area-risk[data-risk*="warning"] { border-color: rgba(255,110,110,.45); color: #ff999f; background: rgba(255,93,108,.09); }
+.analysis-page .inspection-area-risk[data-risk*="moderate"] { border-color: rgba(242,204,75,.4); color: #f2cc4b; background: rgba(242,204,75,.08); }
+.analysis-page .inspection-area-risk[data-risk*="secure"] { border-color: rgba(61,220,151,.4); color: #62dda9; background: rgba(61,220,151,.08); }
+.analysis-page .inspection-area-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; color: #91a7bf; font: 10px/1.5 var(--mono); }
+.analysis-page .inspection-area-summary { margin: 12px 0 0; color: #c0d0e1; font-size: 12px; line-height: 1.65; }
+.analysis-page .inspection-area-findings { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(67,94,124,.42); }
+.analysis-page .inspection-area-findings strong { color: #a9bfd5; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+.analysis-page .inspection-area-findings ul { display: grid; gap: 6px; margin: 8px 0 0; padding-left: 18px; color: #aebfd1; font-size: 11px; line-height: 1.55; }
+.analysis-page .inspection-area-findings p { margin: 7px 0 0; color: #8298b1; font-size: 11px; }
+.analysis-page #sources .source { min-width: 0; }
+.analysis-page #sources .source > div { min-width: 0; }
+.analysis-page #sources .source .value { white-space: normal; text-align: right; overflow-wrap: anywhere; }
+.analysis-page #sources .abuse-report-details { overflow-wrap: anywhere; }
+.analysis-page .scope-report-overview { grid-template-columns: repeat(4,minmax(0,1fr)); }
+@media (max-width: 900px) {
+  .analysis-page .inspection-area-grid { grid-template-columns: 1fr; }
+  .analysis-page .scope-report-overview { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+  .analysis-page .dns-result-section { padding: 13px; }
+  .analysis-page .dns-table { font-size: 11px; }
+  .analysis-page .dns-table th, .analysis-page .dns-table td { padding: 8px 7px; }
+  .analysis-page .inspection-area-top { flex-direction: column; }
+  .analysis-page .inspection-area-risk { align-self: flex-start; }
+  .analysis-page .scope-report-overview { grid-template-columns: 1fr 1fr; }
+}
+@media print {
+  .analysis-page .dns-result-section, .analysis-page .inspection-area-card { break-inside: avoid; box-shadow: none; }
+  .analysis-page .dns-table { font-size: 9px; }
+}
+
+
+/* Full report composition: make every result section a distinct, readable panel. */
+.analysis-page #results {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  min-width: 0;
+}
+.analysis-page #results > .results-heading { order: 0; }
+.analysis-page #results > #scope-report-overview { order: 1; }
+.analysis-page #results > .risk-panel { order: 2; }
+.analysis-page #results > #summary { order: 3; }
+.analysis-page #results > #scope-infrastructure { order: 4; }
+.analysis-page #results > #scope-hosting { order: 5; }
+.analysis-page #results > #scope-dns-evidence { order: 6; }
+.analysis-page #results > #scope-provider-results { order: 7; }
+.analysis-page #results > .report-actions { order: 8; }
+.analysis-page #results > section,
+.analysis-page #results > .source-list,
+.analysis-page #results > .enrichment-panel,
+.analysis-page #results > .geo-panel {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 20px;
+  border: 1px solid #29415d;
+  border-radius: 13px;
+  background: linear-gradient(150deg,rgba(17,32,51,.98),rgba(9,19,32,.98));
+  box-shadow: 0 12px 30px rgba(0,0,0,.16);
+}
+.analysis-page #scope-report-overview {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 12px;
+}
+.analysis-page .scope-report-card {
+  min-width: 0;
+  min-height: 112px;
+  padding: 15px;
+  border-radius: 10px;
+  background: #0b192a;
+  overflow-wrap: anywhere;
+}
+.analysis-page .scope-report-card strong { font: 600 15px/1.4 var(--sans); overflow-wrap: anywhere; }
+.analysis-page .scope-report-card span { line-height: 1.55; overflow-wrap: anywhere; }
+.analysis-page #summary {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 12px;
+  margin: 0;
+}
+.analysis-page #summary > .summary-card {
+  min-width: 0;
+  min-height: 88px;
+  padding: 15px 17px;
+  border: 1px solid #29415d;
+  border-radius: 10px;
+  background: #0b192a;
+}
+.analysis-page #summary > .summary-card strong { display:block; font:600 20px/1.3 var(--mono); overflow-wrap:anywhere; }
+.analysis-page #summary > .summary-card span { display:block; margin-top:6px; color:#91a7bf; font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+.analysis-page #scope-infrastructure .dashboard-heading,
+.analysis-page #scope-hosting .dashboard-heading { align-items:center; flex-wrap:wrap; }
+.analysis-page #enrichment-content {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+}
+.analysis-page #enrichment-content > .enrichment-group {
+  min-width: 0;
+  margin: 0;
+  padding: 15px;
+  border: 1px solid #29415d;
+  border-radius: 10px;
+  background: #0a1727;
+}
+.analysis-page .enrichment-group h4 { margin:0 0 12px; color:#d9e8f7; font-size:12px; }
+.analysis-page .enrichment-group p {
+  display: grid;
+  grid-template-columns: minmax(95px,.38fr) minmax(0,1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(67,94,124,.3);
+  font-size: 11px;
+  line-height: 1.55;
+}
+.analysis-page .enrichment-group p:last-child { border-bottom:0; }
+.analysis-page .enrichment-group p b { color:#8fa8c2; }
+.analysis-page .enrichment-group p span { min-width:0; color:#d0deed; overflow-wrap:anywhere; word-break:break-word; }
+.analysis-page .geo-layout {
+  display: grid;
+  grid-template-columns: minmax(0,1.2fr) minmax(260px,.8fr);
+  gap: 14px;
+  align-items: stretch;
+}
+.analysis-page .geo-map { width:100%; min-width:0; overflow:hidden; }
+.analysis-page .geo-detail { min-width:0; padding:15px; border:1px solid #29415d; border-radius:10px; }
+.analysis-page .geo-detail > * { overflow-wrap:anywhere; }
+.analysis-page .geo-graph { min-width:0; margin-top:12px; }
+.analysis-page #scope-provider-results > h3 { margin-bottom:14px; }
+.analysis-page #sources { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.analysis-page #sources > .source {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-content:start;
+  gap:10px 12px;
+  min-width:0;
+  margin:0;
+  padding:15px;
+  border:1px solid #29415d;
+  border-left:3px solid #3b5877;
+  border-radius:10px;
+  background:#0a1727;
+}
+.analysis-page #sources > .source > div:first-child { min-width:0; }
+.analysis-page #sources > .source > div:first-child b { display:block; color:#e4effb; font-size:13px; line-height:1.4; overflow-wrap:anywhere; }
+.analysis-page #sources > .source > div:first-child p { margin:7px 0 0; color:#a6b9cd; font-size:11px; line-height:1.6; overflow-wrap:anywhere; }
+.analysis-page #sources > .source > .value {
+  max-width:145px;
+  align-self:start;
+  padding:5px 7px;
+  border:1px solid #29415d;
+  border-radius:6px;
+  background:rgba(76,201,240,.06);
+  color:#9bdcf0;
+  font:10px/1.45 var(--mono);
+  text-align:center;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.analysis-page #sources > .source > .abuse-report-details {
+  grid-column:1/-1;
+  min-width:0;
+  margin-top:3px;
+  padding-top:12px;
+  border-top:1px solid #29415d;
+}
+.analysis-page #sources .abuse-report-details p { margin:6px 0; font-size:11px; line-height:1.6; overflow-wrap:anywhere; }
+.analysis-page #sources .abuse-report-details a { color:#7ed9f2; overflow-wrap:anywhere; }
+.analysis-page .report-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:10px; margin:0; }
+.analysis-page .risk-panel { margin:0; }
+.analysis-page .risk-panel > div { min-width:0; }
+.analysis-page .dns-report { min-width:0; }
+.analysis-page .dns-result-section { overflow:hidden; }
+.analysis-page .dns-result-section > .dns-result-section { padding:14px; background:#0a1727; box-shadow:none; }
+.analysis-page .dns-result-section .dns-table { margin-top:8px; }
+.analysis-page .dns-result-section .dns-table th:first-child,
+.analysis-page .dns-result-section .dns-table td:first-child { width:22%; }
+@media (max-width: 900px) {
+  .analysis-page #scope-report-overview { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .analysis-page #sources { grid-template-columns:1fr; }
+  .analysis-page .geo-layout { grid-template-columns:1fr; }
+}
+@media (max-width: 640px) {
+  .analysis-page #results > section,
+  .analysis-page #results > .source-list,
+  .analysis-page #results > .enrichment-panel,
+  .analysis-page #results > .geo-panel { padding:14px; }
+  .analysis-page #summary { grid-template-columns:1fr 1fr; }
+  .analysis-page #enrichment-content { grid-template-columns:1fr; }
+  .analysis-page .enrichment-group p { grid-template-columns:1fr; gap:3px; }
+  .analysis-page #sources > .source { grid-template-columns:1fr; }
+  .analysis-page #sources > .source > .value { max-width:100%; justify-self:start; }
+  .analysis-page #sources > .source > .abuse-report-details { grid-column:1; }
+  .analysis-page #scope-report-overview { grid-template-columns:1fr 1fr; }
+}
+@media print {
+  .analysis-page #results > section,
+  .analysis-page #results > .source-list,
+  .analysis-page #results > .enrichment-panel,
+  .analysis-page #results > .geo-panel,
+  .analysis-page #sources > .source { break-inside:avoid; box-shadow:none; }
+}
+
+
+/* Report sections use a shared SOC system with a distinct visual identity per subject. */
+.analysis-page .dns-result-section {
+  --report-accent:#8aa4c4;
+  --report-tint:rgba(138,164,196,.09);
+  position:relative;
+  overflow:hidden;
+  border:1px solid color-mix(in srgb,var(--report-accent) 28%,#24364c);
+  border-left:3px solid var(--report-accent);
+  border-radius:13px;
+  background:linear-gradient(125deg,var(--report-tint),rgba(9,20,34,.96) 42%);
+  box-shadow:0 10px 26px rgba(0,0,0,.16);
+}
+.analysis-page .dns-result-section > h3 {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:-1px -1px 14px;
+  padding:14px 17px;
+  border-bottom:1px solid color-mix(in srgb,var(--report-accent) 25%,transparent);
+  background:linear-gradient(90deg,var(--report-tint),transparent);
+  color:#edf5ff;
+  font-size:14px;
+  letter-spacing:.025em;
+}
+.analysis-page .dns-result-section > h3::before {
+  content:"";
+  flex:0 0 8px;
+  width:8px;
+  height:8px;
+  border-radius:2px;
+  background:var(--report-accent);
+  box-shadow:0 0 12px color-mix(in srgb,var(--report-accent) 65%,transparent);
+}
+.analysis-page .dns-result-section > :not(h3) { margin-left:16px; margin-right:16px; }
+.analysis-page .dns-result-section > :last-child { margin-bottom:16px; }
+.analysis-page .dns-result-section > .dns-result-section {
+  margin:12px 14px;
+  border-left-width:2px;
+  background:rgba(5,14,25,.48);
+  box-shadow:none;
+}
+.analysis-page .dns-result-section > .dns-result-section > h3 {
+  margin:0 0 12px;
+  padding:10px 13px;
+  font-size:12px;
+}
+.analysis-page .dns-result-section[data-report-type="dns"] { --report-accent:#38bdf8; --report-tint:rgba(56,189,248,.10); }
+.analysis-page .dns-result-section[data-report-type="tls"] { --report-accent:#a78bfa; --report-tint:rgba(167,139,250,.10); }
+.analysis-page .dns-result-section[data-report-type="coverage"] { --report-accent:#22c55e; --report-tint:rgba(34,197,94,.09); }
+.analysis-page .dns-result-section[data-report-type="headers"] { --report-accent:#f59e0b; --report-tint:rgba(245,158,11,.09); }
+.analysis-page .dns-result-section[data-report-type="discovery"] { --report-accent:#2dd4bf; --report-tint:rgba(45,212,191,.09); }
+.analysis-page .dns-result-section[data-report-type="email"] { --report-accent:#60a5fa; --report-tint:rgba(96,165,250,.09); }
+.analysis-page .dns-result-section[data-report-type="threat"] { --report-accent:#fb7185; --report-tint:rgba(251,113,133,.09); }
+.analysis-page .dns-result-section[data-report-type="network"] { --report-accent:#f97316; --report-tint:rgba(249,115,22,.09); }
+.analysis-page .dns-result-section[data-report-type="appsec"] { --report-accent:#e879f9; --report-tint:rgba(232,121,249,.09); }
+.analysis-page .dns-result-section[data-report-type="infrastructure"] { --report-accent:#94a3b8; --report-tint:rgba(148,163,184,.09); }
+.analysis-page .dns-result-section[data-report-type="privacy"] { --report-accent:#c084fc; --report-tint:rgba(192,132,252,.09); }
+.analysis-page .dns-result-section[data-report-type="exposure"] { --report-accent:#fbbf24; --report-tint:rgba(251,191,36,.09); }
+.analysis-page .dns-result-section[data-report-type="general"] { --report-accent:#8aa4c4; --report-tint:rgba(138,164,196,.07); }
+.analysis-page .dns-result-section[data-report-type="coverage"] .inspection-area-card {
+  border-top:2px solid color-mix(in srgb,var(--report-accent) 65%,transparent);
+}
+.analysis-page .dns-result-section[data-report-type="tls"] .dns-table thead th { color:#c4b5fd; }
+.analysis-page .dns-result-section[data-report-type="headers"] .dns-table thead th { color:#fcd34d; }
+.analysis-page .dns-result-section[data-report-type="threat"] .dns-table thead th { color:#fda4af; }
+@media (max-width:640px) {
+  .analysis-page .dns-result-section > h3 { padding:12px; }
+  .analysis-page .dns-result-section > :not(h3) { margin-left:10px; margin-right:10px; }
+  .analysis-page .dns-result-section > .dns-result-section { margin:10px; }
+}
+
+
+/* Distinct visual identities for each analysis report section */
+.analysis-page #results > .results-heading { padding:4px 2px 16px; border-bottom:1px solid rgba(148,163,184,.22); }
+.analysis-page #results > .results-heading .eyebrow { color:#7dd3fc; }
+.analysis-page #results > .results-heading h2 { letter-spacing:-.025em; }
+.analysis-page #scope-report-overview { border:1px solid rgba(56,189,248,.28); border-radius:16px; padding:16px; background:radial-gradient(ellipse at 100% 0,rgba(56,189,248,.12),transparent 48%),linear-gradient(145deg,rgba(13,34,52,.94),rgba(8,18,31,.94)); }
+.analysis-page #scope-report-overview > * { border-radius:11px; border:1px solid rgba(125,211,252,.15); background:rgba(5,17,30,.68); }
+.analysis-page #results > .risk-panel { border:1px solid rgba(251,146,60,.34); border-left:4px solid #fb923c; border-radius:15px; background:radial-gradient(ellipse at 0 50%,rgba(251,146,60,.12),transparent 55%),linear-gradient(110deg,rgba(48,29,19,.62),rgba(13,21,33,.96)); box-shadow:0 12px 28px rgba(0,0,0,.16); }
+.analysis-page #results > .risk-panel .eyebrow { color:#fdba74; }
+.analysis-page #results > .risk-panel .risk-meter { background:rgba(251,146,60,.13); border:1px solid rgba(251,146,60,.18); }
+.analysis-page #results > #summary { gap:12px; }
+.analysis-page #results > #summary > * { position:relative; overflow:hidden; border:1px solid rgba(167,139,250,.23); border-top:3px solid rgba(167,139,250,.78); border-radius:13px; background:linear-gradient(155deg,rgba(35,27,59,.72),rgba(12,19,34,.96)); }
+.analysis-page #results > #summary > *::after { content:""; position:absolute; right:-24px; bottom:-34px; width:90px; height:90px; border-radius:50%; background:rgba(167,139,250,.07); pointer-events:none; }
+.analysis-page #scope-infrastructure { border:1px solid rgba(45,212,191,.28); border-top:3px solid #2dd4bf; border-radius:16px; background:linear-gradient(135deg,rgba(8,47,48,.42),transparent 52%),rgba(9,20,32,.94); }
+.analysis-page #scope-infrastructure > .dashboard-heading .eyebrow { color:#5eead4; }
+.analysis-page #scope-infrastructure .enrichment-group { border:1px solid rgba(45,212,191,.18); background:rgba(4,25,30,.54); border-radius:12px; }
+.analysis-page #scope-hosting { border:1px solid rgba(96,165,250,.30); border-top:3px solid #60a5fa; border-radius:16px; background:radial-gradient(ellipse at 95% 10%,rgba(96,165,250,.13),transparent 42%),rgba(9,19,34,.96); }
+.analysis-page #scope-hosting > .dashboard-heading .eyebrow { color:#93c5fd; }
+.analysis-page #scope-hosting .geo-map { border:1px solid rgba(96,165,250,.25); border-radius:13px; background-color:rgba(7,26,46,.82); }
+.analysis-page #scope-hosting .geo-detail { border:1px solid rgba(96,165,250,.19); border-radius:13px; background:rgba(7,24,42,.68); padding:14px; }
+.analysis-page #scope-provider-results { border:1px solid rgba(244,114,182,.25); border-left:4px solid #f472b6; border-radius:16px; padding:16px; background:linear-gradient(135deg,rgba(76,5,42,.22),transparent 48%),rgba(12,18,31,.96); }
+.analysis-page #scope-provider-results > h3 { display:flex; align-items:center; gap:10px; margin:0 0 15px; color:#fbcfe8; font-size:16px; }
+.analysis-page #scope-provider-results > h3::before { content:""; width:9px; height:9px; border-radius:3px; background:#f472b6; box-shadow:0 0 12px rgba(244,114,182,.5); }
+.analysis-page #scope-provider-results #sources > .source { border:1px solid rgba(244,114,182,.17); border-radius:12px; background:linear-gradient(145deg,rgba(45,19,39,.52),rgba(12,20,33,.88)); }
+.analysis-page #scope-dns-evidence, .analysis-page #dns-report { border:1px solid rgba(250,204,21,.27); border-top:3px solid #facc15; border-radius:16px; background:radial-gradient(ellipse at 100% 0,rgba(250,204,21,.09),transparent 44%),rgba(12,20,31,.97); }
+.analysis-page #scope-dns-evidence > .dashboard-heading .eyebrow, .analysis-page #dns-report > .dashboard-heading .eyebrow { color:#fde68a; }
+.analysis-page #results > .report-actions { padding:14px; border:1px dashed rgba(148,163,184,.28); border-radius:13px; background:rgba(15,23,42,.42); }
+@media (max-width:640px) { .analysis-page #scope-report-overview, .analysis-page #scope-provider-results { padding:12px; } .analysis-page #results > .risk-panel { border-left-width:3px; } }
+
+
+/* Dedicated, visible panel for discovered domain names and candidate assessments. */
+.analysis-page .domain-discovery-panel {
+  width:100%;
+  min-width:0;
+  margin:0;
+  padding:20px;
+  border:1px solid rgba(56,189,248,.28);
+  border-left:3px solid #38bdf8;
+  border-radius:13px;
+  background:linear-gradient(145deg,rgba(10,38,57,.94),rgba(9,19,32,.98));
+  box-shadow:0 12px 30px rgba(0,0,0,.16);
+}
+.analysis-page .domain-discovery-panel > .dashboard-heading { margin-bottom:10px; }
+.analysis-page .domain-discovery-panel h3 { margin:0; color:#e5f5ff; font-size:16px; }
+.analysis-page .domain-discovery-intro { margin:0 0 14px; color:#9eb8cd; font-size:12px; line-height:1.65; }
+.analysis-page .domain-discovery-results { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; min-width:0; }
+.analysis-page .domain-discovery-results > .source {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-content:start;
+  gap:10px 12px;
+  min-width:0;
+  margin:0;
+  padding:14px;
+  border:1px solid rgba(56,189,248,.18);
+  border-radius:10px;
+  background:rgba(5,18,31,.72);
+}
+.analysis-page .domain-discovery-results > .source > div { min-width:0; }
+.analysis-page .domain-discovery-results > .source b { display:block; color:#e3f2ff; font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
+.analysis-page .domain-discovery-results > .source p { margin:6px 0 0; color:#a9bfd2; font-size:11px; line-height:1.6; overflow-wrap:anywhere; }
+.analysis-page .domain-discovery-results > .source .value { max-width:145px; align-self:start; color:#8edcf7; font:10px/1.5 var(--mono); text-align:right; overflow-wrap:anywhere; }
+.analysis-page .domain-discovery-notice { grid-column:1/-1; margin:0; padding:13px 15px; border:1px solid rgba(251,191,36,.28); border-radius:9px; color:#f5d69a; background:rgba(120,75,10,.12); font-size:12px; line-height:1.6; }
+@media(max-width:760px) { .analysis-page .domain-discovery-results { grid-template-columns:1fr; } }
+@media(max-width:640px) { .analysis-page .domain-discovery-panel { padding:14px; } .analysis-page .domain-discovery-results > .source { grid-template-columns:1fr; } .analysis-page .domain-discovery-results > .source .value { max-width:100%; text-align:left; } }
+
+/* Related-domain independent assessment reports */
+.related-assessment-card{margin-top:12px;padding:16px;border:1px solid var(--line,rgba(148,163,184,.22));border-radius:12px;background:var(--panel,rgba(15,23,42,.42))}
+.related-assessment-details{margin:8px 0 18px 0;padding:12px 14px;border:1px solid var(--line,rgba(148,163,184,.2));border-radius:10px;background:rgba(15,23,42,.28)}
+.related-assessment-details>summary{cursor:pointer;font-weight:600;color:var(--text,#e5edf8)}
+.related-assessment-details h4{margin:16px 0 7px;font-size:.9rem;color:var(--text,#e5edf8)}
+.related-assessment-details p{margin:6px 0;color:var(--muted,#aab7c8);font-size:.86rem;line-height:1.55;overflow-wrap:anywhere}

@@ -1,0 +1,289 @@
+(() => {
+  const form = document.querySelector("#deep-search-form");
+  const input = document.querySelector("#deep-domain");
+  const button = document.querySelector("#deep-search-button");
+  const message = document.querySelector("#deep-message");
+  const progress = document.querySelector("#deep-progress");
+  const progressLabel = document.querySelector("#deep-progress-label");
+  const report = document.querySelector("#deep-report");
+  const sectionsNode = document.querySelector("#deep-sections");
+  const summaryNode = document.querySelector("#deep-summary");
+  const apiBase = (window.TIP_CONFIG?.API_BASE || "").replace(/\/$/, "");
+  const HISTORY_KEY = "tip-deepsearch-history-v1";
+  const MAX_HISTORY = 12;
+  let latestReport = null;
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+  function validRootDomain(value) {
+    const domain = String(value || "").trim().toLowerCase().replace(/\.$/, "");
+    return domain.length <= 253 && /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(domain) && domain.split(".").length >= 2;
+  }
+  function readHistory() {
+    try { const value = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); return Array.isArray(value) ? value.slice(0, MAX_HISTORY) : []; }
+    catch { return []; }
+  }
+  function saveHistory(domain, checkedAt) {
+    const items = readHistory().filter(item => item.domain !== domain);
+    items.unshift({ domain, checked_at: checkedAt });
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, MAX_HISTORY))); } catch {}
+    renderHistory();
+  }
+  function renderHistory() {
+    const host = document.querySelector("#deep-history-list");
+    host.replaceChildren();
+    const items = readHistory();
+    if (!items.length) { host.append(el("p", "deep-empty", "No Deep Search investigations saved in this browser.")); return; }
+    items.forEach(item => {
+      const row = el("div", "deep-history-item");
+      const open = el("button", "", item.domain);
+      open.type = "button";
+      open.addEventListener("click", () => { input.value = item.domain; form.requestSubmit(); });
+      const date = el("small", "", item.checked_at ? new Date(item.checked_at).toLocaleString() : "");
+      row.append(open, date); host.append(row);
+    });
+  }
+  function statusLabel(status) {
+    return ({available:"Available",partial:"Partial",no_match:"No match",not_configured:"Not configured",not_available:"Not available",not_run:"Not run",unavailable:"Unavailable",error:"Error"})[status] || status || "Unknown";
+  }
+  function appendData(section, data) {
+    if (!data) return;
+    if (Array.isArray(data.diagnostics) && data.diagnostics.length) {
+      const diagnostics = el("details", "deep-diagnostics");
+      diagnostics.append(el("summary", "", "Source diagnostics"));
+      const diagnosticList = el("ul");
+      data.diagnostics.forEach(message => diagnosticList.append(el("li", "", message)));
+      if (data.retry_at) diagnosticList.append(el("li", "", "Retry after: " + data.retry_at));
+      diagnostics.append(diagnosticList);
+      section.append(diagnostics);
+    }
+    if (section.id === "public-disclosures") {
+      const results = Array.isArray(data.results) ? data.results : [];
+      section.append(el("p", "deep-source", "Public reporting leads: " + results.length + " · Search window: " + (data.query_window || "not specified")));
+      if (results.length) {
+        const list = el("ul");
+        results.forEach(item => {
+          const li = el("li");
+          if (item.url) {
+            const link = el("a", "", item.title || "Public incident report");
+            link.href = item.url; link.target = "_blank"; link.rel = "noopener noreferrer";
+            li.append(link);
+          } else li.append(el("span", "", item.title || "Public incident report"));
+          const meta = [item.publisher, item.published_at, item.source_country, item.language, "Unverified reporting lead"].filter(Boolean).join(" · ");
+          if (meta) li.append(el("small", "deep-source", meta));
+          list.append(li);
+        });
+        section.append(list);
+      } else section.append(el("p", "", section.dataset.status === "unavailable" ? "No report references were returned because the news sources were unavailable." : "No matching public reporting references were returned by the responding news sources."));
+    } else if (section.id === "ai-assessment") {
+      if (data.summary) section.append(el("div", "deep-ai-summary", data.summary));
+      if (data.generated_at) section.append(el("small", "deep-source", "Generated " + new Date(data.generated_at).toLocaleString()));
+    } else if (section.id === "infrastructure" && data.records) {
+      const list = el("ul");
+      Object.entries(data.records).forEach(([type, values]) => {
+        if (Array.isArray(values) && values.length) list.append(el("li", "", type + ": " + values.join(", ")));
+      });
+      if (list.childNodes.length) section.append(list);
+      else section.append(el("p", "", data.note || "No public DNS records were returned."));
+    } else if (section.id === "registration" && data.fields) {
+      const dl = el("dl", "deep-kv");
+      Object.entries(data.fields).forEach(([key, value]) => { dl.append(el("dt","",key),el("dd","",Array.isArray(value)?value.join(", "):value)); });
+      section.append(dl);
+    } else if (section.id === "certificates" && Array.isArray(data.subdomains)) {
+      section.append(el("p", "", data.count + " certificate-observed subdomain name(s); these are not proof of current reachability."));
+      const list = el("ul");
+      data.subdomains.slice(0,30).forEach(name => list.append(el("li","",name)));
+      if (data.count > 30) list.append(el("li","","Showing first 30 of " + data.count + " names."));
+      section.append(list);
+    } else if (["public-identities","public-secrets","documents"].includes(section.id)) {
+      const results = Array.isArray(data.results) ? data.results : [];
+      if (section.id === "public-identities" && data.total !== undefined) section.append(el("p","","Public scan references: " + data.total));
+      if (section.id === "public-secrets" && data.total !== undefined) section.append(el("p","","Public repository/code references: " + data.total));
+      const list = el("ul");
+      results.forEach(item => {
+        const li = el("li");
+        const href = item.reference || item.url;
+        const label = item.title || (item.repository ? item.repository + " / " + (item.path || "") : item.url) || "Public source reference";
+        if (href) {
+          const link = el("a","",label);
+          link.href = href; link.target = "_blank"; link.rel = "noopener noreferrer";
+          li.append(link);
+        } else li.textContent = label;
+        const meta = [item.repository, item.path, item.captured_at, item.mime_type, item.scanned_at, item.updated_at, item.description, item.malicious ? "Provider marked malicious" : ""].filter(Boolean).join(" · ");
+        if (meta) li.append(el("small","deep-source",meta));
+        list.append(li);
+      });
+      if (results.length) section.append(list);
+      else section.append(el("p","","No public references were returned by this source."));
+    }
+  }
+  function sectionNodeAppend(section, node) { section.append(node); }
+  function renderReport(payload) {
+    latestReport = payload;
+    document.querySelector("#deep-report-title").textContent = "Domain exposure report — " + payload.domain;
+    document.querySelector("#deep-report-meta").textContent = "Checked " + new Date(payload.checked_at).toLocaleString() + " · Independent Deep Search report";
+    summaryNode.replaceChildren();
+    const metrics = [
+      ["Available sections",payload.summary?.available_sections ?? 0],
+      ["Partial sections",payload.summary?.partial_sections ?? 0],
+      ["No-match sections",payload.summary?.no_match_sections ?? 0],
+      ["Unavailable / not configured",payload.summary?.unavailable_sections ?? 0],
+      ["Not assessed",payload.summary?.not_run_sections ?? 0]
+    ];
+    metrics.forEach(([label,value]) => { const card=el("div","deep-stat");card.append(el("strong","",value),el("span","",label));summaryNode.append(card); });
+    sectionsNode.replaceChildren();
+    (payload.sections || []).forEach(item => {
+      const card=el("article","deep-section");
+      card.id=item.id; card.dataset.status=item.status||"unknown";
+      const top=el("div","deep-section-top");
+      top.append(el("h3","",item.title));
+      const badge=el("span","deep-status",statusLabel(item.status));badge.dataset.status=item.status||"unknown";top.append(badge);
+      card.append(top);
+      if(item.source) card.append(el("p","deep-source","Source: "+item.source));
+      if(item.note) card.append(el("p","",item.note));
+      appendData(card,item.data);
+      sectionsNode.append(card);
+    });
+    document.querySelector("#deep-privacy-note").textContent = payload.privacy || "";
+    report.hidden=false;
+  }
+
+  function updateStreamSummary(summary) {
+    const metrics = [
+      ["Available sections", summary?.available_sections ?? 0],
+      ["Partial sections", summary?.partial_sections ?? 0],
+      ["No-match sections", summary?.no_match_sections ?? 0],
+      ["Unavailable / not configured", summary?.unavailable_sections ?? 0],
+      ["Not assessed", summary?.not_run_sections ?? 0]
+    ];
+    summaryNode.replaceChildren();
+    metrics.forEach(([label, value]) => {
+      const card = el("div", "deep-stat");
+      card.append(el("strong", "", value), el("span", "", label));
+      summaryNode.append(card);
+    });
+  }
+  function renderStreamSection(item) {
+    if (!latestReport) return;
+    latestReport.sections = latestReport.sections || [];
+    const previous = latestReport.sections.findIndex(section => section.id === item.id);
+    if (previous >= 0) latestReport.sections.splice(previous, 1);
+    latestReport.sections.push(item);
+    const card = el("article", "deep-section");
+    card.id = item.id; card.dataset.status = item.status || "unknown";
+    const top = el("div", "deep-section-top");
+    top.append(el("h3", "", item.title));
+    const badge = el("span", "deep-status", statusLabel(item.status));
+    badge.dataset.status = item.status || "unknown";
+    top.append(badge);
+    card.append(top);
+    if (item.source) card.append(el("p", "deep-source", "Source: " + item.source));
+    if (item.note) card.append(el("p", "", item.note));
+    appendData(card, item.data);
+    const old = sectionsNode.querySelector('[data-section-id="' + item.id + '"]');
+    if (old) old.remove();
+    card.dataset.sectionId = item.id;
+    sectionsNode.append(card);
+    const counts = { available_sections: 0, partial_sections: 0, no_match_sections: 0, unavailable_sections: 0, not_run_sections: 0 };
+    latestReport.sections.forEach(section => {
+      if (section.status === "available") counts.available_sections++;
+      else if (section.status === "partial") counts.partial_sections++;
+      else if (section.status === "no_match") counts.no_match_sections++;
+      else if (["unavailable", "not_available", "not_configured"].includes(section.status)) counts.unavailable_sections++;
+      else if (section.status === "not_run") counts.not_run_sections++;
+    });
+    latestReport.summary = counts;
+    updateStreamSummary(counts);
+    report.hidden = false;
+  }
+  async function consumeDeepSearchStream(response, domain) {
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error("The report stream was not available. Please retry.");
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let completed = false;
+    const handleFrame = frame => {
+      let eventName = "message";
+      const dataLines = [];
+      frame.split(/\r?\n/).forEach(line => {
+        if (line.startsWith("event:")) eventName = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+      });
+      if (!dataLines.length) return;
+      let data;
+      try { data = JSON.parse(dataLines.join("\n")); } catch { return; }
+      if (eventName === "meta") {
+        latestReport = { domain: data.domain || domain, checked_at: data.checked_at || new Date().toISOString(), sections: [], summary: {} };
+        document.querySelector("#deep-report-title").textContent = "Domain exposure report — " + latestReport.domain;
+        document.querySelector("#deep-report-meta").textContent = "Investigation started " + new Date(latestReport.checked_at).toLocaleString() + " · Results appear as sources finish";
+        sectionsNode.replaceChildren();
+        updateStreamSummary({});
+        report.hidden = false;
+      } else if (eventName === "progress") {
+        progressLabel.textContent = data.label || "Collecting public-source evidence…";
+      } else if (eventName === "section") {
+        renderStreamSection(data.section);
+      } else if (eventName === "complete") {
+        latestReport = data;
+        updateStreamSummary(data.summary);
+        document.querySelector("#deep-privacy-note").textContent = data.privacy || "";
+        document.querySelector("#deep-report-meta").textContent = "Checked " + new Date(data.checked_at).toLocaleString() + " · Independent Deep Search report";
+        completed = true;
+      } else if (eventName === "fatal") {
+        throw new Error(data.message || "Deep Search could not complete.");
+      }
+    };
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let boundary;
+      while ((boundary = buffer.indexOf("\n\n")) >= 0) {
+        const frame = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        handleFrame(frame);
+      }
+    }
+    if (buffer.trim()) handleFrame(buffer);
+    if (!completed) throw new Error("The investigation ended before the final report was received. Completed sections remain visible; please retry for the remaining checks.");
+  }
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const domain=input.value.trim().toLowerCase().replace(/\.$/,"");
+    if(!validRootDomain(domain)){message.textContent="Enter a valid root domain, such as example.com. URLs, IPs and wildcard patterns are not accepted.";message.classList.add("is-error");report.hidden=true;return;}
+    if(!apiBase){message.textContent="The TIP API endpoint is not configured.";message.classList.add("is-error");return;}
+    button.disabled=true;button.textContent="Searching…";message.textContent="";message.classList.remove("is-error");report.hidden=true;progress.hidden=false;progressLabel.textContent="Checking public breach metadata, DNS, registration and certificate records…";
+    try{
+      const response=await fetch(apiBase+"/api/deepsearch",{method:"POST",headers:{"Content-Type":"application/json","Accept":"text/event-stream, application/json"},body:JSON.stringify({domain})});
+      if(!response.ok) {
+        const failure=await response.json().catch(()=>({}));
+        throw new Error(failure.error||"Deep Search request failed (HTTP "+response.status+").");
+      }
+      if((response.headers.get("content-type")||"").includes("text/event-stream")) {
+        message.textContent="Collecting public-source evidence. The report will fill in as each source responds; slow sources are given time to finish.";
+        await consumeDeepSearchStream(response,domain);
+        saveHistory(domain,latestReport.checked_at);
+      } else {
+        const payload=await response.json();
+        renderReport(payload);saveHistory(domain,payload.checked_at);
+      }
+      message.textContent="Deep Search completed. Review source coverage and unavailable checks before drawing conclusions.";
+    }catch(error){message.textContent=error.message||"Deep Search could not be completed. Please try again.";message.classList.add("is-error");}
+    finally{button.disabled=false;button.textContent="Start Deep Search →";progress.hidden=true;}
+  });
+  document.querySelector("#deep-export-json").addEventListener("click",()=>{
+    if(!latestReport)return;
+    const blob=new Blob([JSON.stringify(latestReport,null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob);const link=el("a");link.href=url;link.download="tip-deep-search-"+latestReport.domain+".json";link.click();URL.revokeObjectURL(url);
+  });
+  document.querySelector("#deep-print").addEventListener("click",()=>window.print());
+  document.querySelector("#deep-clear-history").addEventListener("click",()=>{
+    if(!window.confirm("Clear Deep Search history saved in this browser?"))return;
+    try{localStorage.removeItem(HISTORY_KEY);}catch{}renderHistory();
+  });
+  renderHistory();
+})();

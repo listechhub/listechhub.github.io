@@ -12,6 +12,34 @@
   const HISTORY_KEY = "tip-deepsearch-history-v1";
   const MAX_HISTORY = 12;
   let latestReport = null;
+  let searchStartedAt = 0;
+  let elapsedTimer = null;
+  let receivedSections = new Set();
+  const TOTAL_REPORT_SECTIONS = 9;
+  const elapsedNode = document.querySelector("#deep-progress-elapsed");
+  const progressCountNode = document.querySelector("#deep-progress-count");
+  function formatElapsed(ms) {
+    const total = Math.floor(ms / 1000);
+    const minutes = String(Math.floor(total / 60)).padStart(2, "0");
+    const seconds = String(total % 60).padStart(2, "0");
+    return minutes + ":" + seconds;
+  }
+  function updateElapsed() {
+    if (elapsedNode && searchStartedAt) elapsedNode.textContent = "Elapsed " + formatElapsed(Date.now() - searchStartedAt);
+    if (progressCountNode) progressCountNode.textContent = receivedSections.size + " of " + TOTAL_REPORT_SECTIONS + " report sections received";
+  }
+  function startProgressClock() {
+    searchStartedAt = Date.now();
+    receivedSections = new Set();
+    updateElapsed();
+    if (elapsedTimer) clearInterval(elapsedTimer);
+    elapsedTimer = setInterval(updateElapsed, 1000);
+  }
+  function stopProgressClock() {
+    updateElapsed();
+    if (elapsedTimer) clearInterval(elapsedTimer);
+    elapsedTimer = null;
+  }
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -50,14 +78,78 @@
   function statusLabel(status) {
     return ({available:"Available",partial:"Partial",no_match:"No match",not_configured:"Not configured",not_available:"Not available",not_run:"Not run",unavailable:"Unavailable",error:"Error"})[status] || status || "Unknown";
   }
+  // Render the AI's limited Markdown safely with DOM nodes (never inject HTML).
+  function appendInlineMarkdown(parent, source) {
+    const pattern = /(\*\*([^*]+)\*\*|__([^_]+)__|\*([^*]+)\*|_([^_]+)_|`([^`]+)`)/g;
+    let cursor = 0, match;
+    while ((match = pattern.exec(source))) {
+      if (match.index > cursor) parent.append(document.createTextNode(source.slice(cursor, match.index)));
+      const token = match[0];
+      const node = token.startsWith("**") || token.startsWith("__") ? el("strong", "", match[2] || match[3])
+        : token.startsWith("`") ? el("code", "", match[6])
+        : el("em", "", match[4] || match[5]);
+      parent.append(node);
+      cursor = pattern.lastIndex;
+    }
+    if (cursor < source.length) parent.append(document.createTextNode(source.slice(cursor)));
+  }
+  function renderAssessmentMarkdown(markdown) {
+    const host = el("div", "deep-ai-summary");
+    const lines = String(markdown || "").replace(/\r/g, "").split("\n");
+    let paragraph = [], list = null, listType = "";
+    const flushParagraph = () => {
+      if (!paragraph.length) return;
+      const p = el("p");
+      appendInlineMarkdown(p, paragraph.join(" "));
+      host.append(p); paragraph = [];
+    };
+    const closeList = () => { if (list) host.append(list); list = null; listType = ""; };
+    lines.forEach(raw => {
+      const line = raw.trim();
+      if (!line) { flushParagraph(); closeList(); return; }
+      const heading = /^(#{1,4})\s+(.+)$/.exec(line);
+      if (heading) {
+        flushParagraph(); closeList();
+        const level = Math.min(4, heading[1].length + 1);
+        const h = el("h" + level);
+        appendInlineMarkdown(h, heading[2].replace(/\*\*/g, ""));
+        host.append(h); return;
+      }
+      const bullet = /^(?:[-*•])\s+(.+)$/.exec(line);
+      const numbered = /^(?:\d+[.)])\s+(.+)$/.exec(line);
+      if (bullet || numbered) {
+        flushParagraph();
+        const type = numbered ? "ol" : "ul";
+        if (!list || listType !== type) { closeList(); list = el(type); listType = type; }
+        const li = el("li");
+        appendInlineMarkdown(li, (bullet || numbered)[1]);
+        list.append(li); return;
+      }
+      closeList();
+      paragraph.push(line.replace(/^\*\s+/, ""));
+    });
+    flushParagraph(); closeList();
+    if (!host.childNodes.length) host.append(el("p", "", "No AI assessment text was returned."));
+    return host;
+  }
   function appendData(section, data) {
     if (!data) return;
-    if (Array.isArray(data.diagnostics) && data.diagnostics.length) {
+    const diagnosticMessages = Array.isArray(data.diagnostics)
+      ? data.diagnostics.map(message => typeof message === "string" ? message.trim() : "").filter(Boolean)
+      : [];
+    if (diagnosticMessages.length || data.retry_at) {
       const diagnostics = el("details", "deep-diagnostics");
       diagnostics.append(el("summary", "", "Source diagnostics"));
       const diagnosticList = el("ul");
-      data.diagnostics.forEach(message => diagnosticList.append(el("li", "", message)));
+      diagnosticMessages.forEach(message => diagnosticList.append(el("li", "", message)));
       if (data.retry_at) diagnosticList.append(el("li", "", "Retry after: " + data.retry_at));
+      diagnostics.append(diagnosticList);
+      section.append(diagnostics);
+    } else if (section.id === "documents" && section.dataset.status === "unavailable") {
+      const diagnostics = el("details", "deep-diagnostics");
+      diagnostics.append(el("summary", "", "Source diagnostics"));
+      const diagnosticList = el("ul");
+      diagnosticList.append(el("li", "", "The archive providers did not return a usable response. This is a source-availability issue, not a no-results finding."));
       diagnostics.append(diagnosticList);
       section.append(diagnostics);
     }
@@ -80,7 +172,7 @@
         section.append(list);
       } else section.append(el("p", "", section.dataset.status === "unavailable" ? "No report references were returned because the news sources were unavailable." : "No matching public reporting references were returned by the responding news sources."));
     } else if (section.id === "ai-assessment") {
-      if (data.summary) section.append(el("div", "deep-ai-summary", data.summary));
+      if (data.summary) section.append(renderAssessmentMarkdown(data.summary));
       if (data.generated_at) section.append(el("small", "deep-source", "Generated " + new Date(data.generated_at).toLocaleString()));
     } else if (section.id === "infrastructure" && data.records) {
       const list = el("ul");
@@ -99,6 +191,41 @@
       data.subdomains.slice(0,30).forEach(name => list.append(el("li","",name)));
       if (data.count > 30) list.append(el("li","","Showing first 30 of " + data.count + " names."));
       section.append(list);
+    } else if (section.id === "threat-correlation") {
+      const assessment = data.riskAssessment || {};
+      const overview = el("div", "deep-threat-overview");
+      const score = assessment.score === null || assessment.score === undefined ? "Insufficient data" : assessment.score + "/100 · " + (assessment.level || "Unrated");
+      overview.append(el("strong", "", "Reputation assessment: " + score));
+      if (assessment.explanation) overview.append(el("p", "", assessment.explanation));
+      if (assessment.confidence) overview.append(el("small", "deep-source", "Confidence: " + assessment.confidence));
+      if (data.checked_at) overview.append(el("small", "deep-source", "Checked " + new Date(data.checked_at).toLocaleString()));
+      section.append(overview);
+      const providers = Array.isArray(data.sources) ? data.sources : [];
+      if (providers.length) {
+        const list = el("ul", "deep-threat-providers");
+        providers.forEach(provider => {
+          const li = el("li");
+          const status = provider.status || (provider.error ? "error" : "available");
+          li.append(el("strong", "", provider.name || "Threat provider"));
+          const badge = el("span", "deep-status", statusLabel(status));
+          badge.dataset.status = status;
+          li.append(badge);
+          const detail = provider.summary || provider.error;
+          if (detail) li.append(el("p", "", detail));
+          const metrics = provider.metrics || {};
+          const metricText = [
+            Number.isFinite(metrics.malicious) ? metrics.malicious + " malicious" : "",
+            Number.isFinite(metrics.suspicious) ? metrics.suspicious + " suspicious" : "",
+            Number.isFinite(metrics.total) ? metrics.total + " engines" : "",
+            Number.isFinite(metrics.pulseCount) ? metrics.pulseCount + " OTX pulses" : "",
+            Number.isFinite(metrics.matches) ? metrics.matches + " IOC matches" : "",
+            Number.isFinite(metrics.abuseConfidenceScore) ? metrics.abuseConfidenceScore + "% abuse confidence" : ""
+          ].filter(Boolean).join(" · ");
+          if (metricText) li.append(el("small", "deep-source", metricText));
+          list.append(li);
+        });
+        section.append(list);
+      } else section.append(el("p", "", "No provider results were returned."));
     } else if (["public-identities","public-secrets","documents"].includes(section.id)) {
       const results = Array.isArray(data.results) ? data.results : [];
       if (section.id === "public-identities" && data.total !== undefined) section.append(el("p","","Public scan references: " + data.total));
@@ -169,6 +296,8 @@
   }
   function renderStreamSection(item) {
     if (!latestReport) return;
+    receivedSections.add(item.id);
+    updateElapsed();
     latestReport.sections = latestReport.sections || [];
     const previous = latestReport.sections.findIndex(section => section.id === item.id);
     if (previous >= 0) latestReport.sections.splice(previous, 1);
@@ -229,6 +358,9 @@
         renderStreamSection(data.section);
       } else if (eventName === "complete") {
         latestReport = data;
+        (data.sections || []).forEach(section => receivedSections.add(section.id));
+        updateElapsed();
+        progressLabel.textContent = "All source checks have finished; final report assembled.";
         updateStreamSummary(data.summary);
         document.querySelector("#deep-privacy-note").textContent = data.privacy || "";
         document.querySelector("#deep-report-meta").textContent = "Checked " + new Date(data.checked_at).toLocaleString() + " · Independent Deep Search report";
@@ -256,7 +388,7 @@
     const domain=input.value.trim().toLowerCase().replace(/\.$/,"");
     if(!validRootDomain(domain)){message.textContent="Enter a valid root domain, such as example.com. URLs, IPs and wildcard patterns are not accepted.";message.classList.add("is-error");report.hidden=true;return;}
     if(!apiBase){message.textContent="The TIP API endpoint is not configured.";message.classList.add("is-error");return;}
-    button.disabled=true;button.textContent="Searching…";message.textContent="";message.classList.remove("is-error");report.hidden=true;progress.hidden=false;progressLabel.textContent="Checking public breach metadata, DNS, registration and certificate records…";
+    button.disabled=true;button.textContent="Searching…";message.textContent="";message.classList.remove("is-error");report.hidden=true;progress.hidden=false;progressLabel.textContent="Connecting to public intelligence sources…";startProgressClock();
     try{
       const response=await fetch(apiBase+"/api/deepsearch",{method:"POST",headers:{"Content-Type":"application/json","Accept":"text/event-stream, application/json"},body:JSON.stringify({domain})});
       if(!response.ok) {
@@ -269,11 +401,13 @@
         saveHistory(domain,latestReport.checked_at);
       } else {
         const payload=await response.json();
+        receivedSections = new Set((payload.sections || []).map(section => section.id));
+        updateElapsed();
         renderReport(payload);saveHistory(domain,payload.checked_at);
       }
       message.textContent="Deep Search completed. Review source coverage and unavailable checks before drawing conclusions.";
     }catch(error){message.textContent=error.message||"Deep Search could not be completed. Please try again.";message.classList.add("is-error");}
-    finally{button.disabled=false;button.textContent="Start Deep Search →";progress.hidden=true;}
+    finally{stopProgressClock();button.disabled=false;button.textContent="Start Deep Search →";progress.hidden=true;}
   });
   document.querySelector("#deep-export-json").addEventListener("click",()=>{
     if(!latestReport)return;
